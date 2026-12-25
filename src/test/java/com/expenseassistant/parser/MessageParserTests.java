@@ -171,7 +171,17 @@ class MessageParserTests {
             "24/12/2025 ăn trưa 45k | INVALID_DATE     | Ăn trưa  | null",
     })
     void asksBack(String message, Reason reason, String description, Long suggestedAmount) {
-        assertThat(parse(message)).isEqualTo(new NeedsClarification(reason, description, suggestedAmount));
+        NeedsClarification clarification = clarification(message);
+        assertThat(clarification.reason()).isEqualTo(reason);
+        assertThat(clarification.description()).isEqualTo(description);
+        assertThat(clarification.suggestedAmount()).isEqualTo(suggestedAmount);
+    }
+
+    @Test
+    void reportsWhereTheAmbiguousAmountIs() {
+        NeedsClarification clarification = clarification("ăn trưa 45k, cà phê 30, hôm qua");
+        assertThat(clarification.textBefore()).isEqualTo("ăn trưa 45k, cà phê ");
+        assertThat(clarification.textAfter()).isEqualTo(", hôm qua");
     }
 
     @ParameterizedTest
@@ -189,6 +199,8 @@ class MessageParserTests {
             "hủy",
             "sửa 50k",
             "sửa thành 50k",
+            "không 50k",
+            "đúng 50k",
             // Amounts these rules must not guess
             "sáng bún ba chục, chiều trà sữa hai lăm nghìn",
             "sáng bún ba chục, trà sữa 25k",
@@ -226,6 +238,10 @@ class MessageParserTests {
 
     private ParseResult parse(String message) {
         return parser.parse(message, TODAY, categories);
+    }
+
+    private NeedsClarification clarification(String message) {
+        return assertThat(parse(message)).asInstanceOf(type(NeedsClarification.class)).actual();
     }
 
     private List<ParsedEntry> entries(String message) {

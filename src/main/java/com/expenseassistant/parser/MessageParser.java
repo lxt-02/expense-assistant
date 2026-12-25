@@ -53,9 +53,9 @@ public class MessageParser {
             VietnamesePattern.of("^(?:[^\\p{L}\\p{N}]+|(?:và|rồi|hết|là)(?!\\p{L}))+");
     private static final VietnamesePattern TRAILING_FILLER =
             VietnamesePattern.of("(?:[^\\p{L}\\p{N})]+|(?<!\\p{L})(?:và|rồi|hết|mất|là|nhé|nha))+$");
-    /** "sửa 50k" corrects the last entry; it is a command, not a new entry. */
-    private static final VietnamesePattern COMMAND =
-            VietnamesePattern.of("(?:sửa|hủy|huỷ|xóa|xoá)(?: (?:lại|thành|khoản|số))*(?: \\d+)?");
+    /** "sửa 50k" and "không, 50k" are commands and answers (see ShortMessageReader), not new entries. */
+    private static final VietnamesePattern COMMAND = VietnamesePattern.of(
+            "(?:sửa|hủy|huỷ|xóa|xoá)(?: (?:lại|thành|khoản|số))*(?: \\d+)?|đúng|đúng rồi|không|không phải|sai");
 
     /**
      * @param today      the date Zalo received the message, in Vietnamese time
@@ -71,7 +71,8 @@ public class MessageParser {
         List<Item> items = new ArrayList<>();
         LocalDate currentDate = null;
         NeedsClarification clarification = null;
-        for (String part : ITEM_SEPARATOR.split(text)) {
+        for (TextRange range : split(text)) {
+            String part = text.substring(range.start(), range.end());
             if (part.isBlank()) {
                 continue;
             }
@@ -80,7 +81,7 @@ public class MessageParser {
                 return new NotUnderstood();
             }
             if (clarification == null) {
-                clarification = read.clarification();
+                clarification = read.clarificationIn(text, range.start());
             }
             if (read.date() != null) {
                 // "ăn trưa 45k, hôm qua": a date on its own also covers what came before it
@@ -106,16 +107,28 @@ public class MessageParser {
         List<ParsedEntry> entries = new ArrayList<>();
         for (Item item : items) {
             if (!LedgerRules.isAmountAllowed(item.amount)) {
-                return new NeedsClarification(Reason.INVALID_AMOUNT, item.description, null);
+                return new NeedsClarification(Reason.INVALID_AMOUNT, item.description);
             }
             if (!LedgerRules.isDateAllowed(item.date, today)) {
-                return new NeedsClarification(Reason.INVALID_DATE, item.description, null);
+                return new NeedsClarification(Reason.INVALID_DATE, item.description);
             }
             Category category = CategoryMatcher.match(
                     VietnameseText.lower(item.description), accented, categories);
             entries.add(new ParsedEntry(category, item.amount, item.description, item.date));
         }
         return new Understood(List.copyOf(entries));
+    }
+
+    private static List<TextRange> split(String text) {
+        List<TextRange> ranges = new ArrayList<>();
+        var separator = ITEM_SEPARATOR.matcher(text);
+        int start = 0;
+        while (separator.find()) {
+            ranges.add(new TextRange(start, separator.start()));
+            start = separator.end();
+        }
+        ranges.add(new TextRange(start, text.length()));
+        return ranges;
     }
 
     /** Reads the text between two separators; null means it is not understood. */
@@ -145,14 +158,13 @@ public class MessageParser {
 
         String wholeDescription = describe(part, masked, 0, part.length(), accented);
         if (!dates.isEmpty() && dates.getFirst().date() == null) {
-            return Part.unclear(new NeedsClarification(Reason.INVALID_DATE, wholeDescription, null));
+            return Part.invalidDate(wholeDescription);
         }
         LocalDate date = dates.isEmpty() ? null : dates.getFirst().date();
 
         for (Amount amount : amounts) {
             if (amount.kind() == Kind.UNCLEAR) {
-                return Part.unclear(
-                        new NeedsClarification(Reason.AMBIGUOUS_AMOUNT, wholeDescription, amount.value()));
+                return Part.unclearAmount(wholeDescription, amount);
             }
         }
         if (exact.isEmpty()) {
@@ -163,7 +175,7 @@ public class MessageParser {
                     || COMMAND.matcher(VietnameseText.lower(wholeDescription), accented).matches()) {
                 return null;
             }
-            return new Part(List.of(new Item(wholeDescription, exact.getFirst().value())), date, null);
+            return Part.understood(List.of(new Item(wholeDescription, exact.getFirst().value())), date);
         }
         return readSeveral(part, masked, exact, date, accented);
     }
@@ -172,7 +184,7 @@ public class MessageParser {
             String description, LocalDate date, boolean accented) {
         if (amounts.isEmpty()) {
             // A date on its own is fine, any other text without a number is not
-            return date != null && description.isEmpty() ? new Part(List.of(), date, null) : null;
+            return date != null && description.isEmpty() ? Part.understood(List.of(), date) : null;
         }
         // "cà phê 45" probably misses its unit; "5 người đi chơi" is something else
         Amount last = amounts.getLast();
@@ -183,7 +195,7 @@ public class MessageParser {
                 || COMMAND.matcher(VietnameseText.lower(before), accented).matches()) {
             return null;
         }
-        return Part.unclear(new NeedsClarification(Reason.AMBIGUOUS_AMOUNT, before, last.value()));
+        return Part.unclearAmount(before, last);
     }
 
     /** "bún 30k trà 20k" or "30k bún 20k trà": every amount needs its own description. */
@@ -209,7 +221,7 @@ public class MessageParser {
         }
         boolean textLeft = !amountFirst
                 && !describe(part, masked, exact.getLast().end(), part.length(), accented).isEmpty();
-        return textLeft ? null : new Part(items, date, null);
+        return textLeft ? null : Part.understood(items, date);
     }
 
     /** The text of a range without amounts, dates and filler words, starting with a capital letter. */
@@ -256,10 +268,33 @@ public class MessageParser {
         }
     }
 
-    private record Part(List<Item> items, LocalDate date, NeedsClarification clarification) {
+    private record TextRange(int start, int end) {
+    }
 
-        private static Part unclear(NeedsClarification clarification) {
-            return new Part(List.of(), null, clarification);
+    /** {@code problem} is null when the part is understood; the amount belongs to an ambiguous amount only. */
+    private record Part(List<Item> items, LocalDate date, Reason problem, String description, Amount amount) {
+
+        private static Part understood(List<Item> items, LocalDate date) {
+            return new Part(items, date, null, null, null);
+        }
+
+        private static Part invalidDate(String description) {
+            return new Part(List.of(), null, Reason.INVALID_DATE, description, null);
+        }
+
+        private static Part unclearAmount(String description, Amount amount) {
+            return new Part(List.of(), null, Reason.AMBIGUOUS_AMOUNT, description, amount);
+        }
+
+        private NeedsClarification clarificationIn(String text, int partStart) {
+            if (problem == null) {
+                return null;
+            }
+            return amount == null
+                    ? new NeedsClarification(problem, description)
+                    : new NeedsClarification(problem, description, amount.value(),
+                            text.substring(0, partStart + amount.start()),
+                            text.substring(partStart + amount.end()));
         }
     }
 }
