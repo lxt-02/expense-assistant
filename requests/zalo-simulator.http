@@ -21,3 +21,27 @@ Content-Type: application/json
 
 ### The ledger
 GET http://localhost:8080/api/entries
+
+### The bot asks back: send this, then one of the answers below within ten minutes
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "cà phê 45"}
+
+### Answer yes
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "đúng"}
+
+### Change the amount of the last entry
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "sửa 50k"}
+
+### Cancel everything the last message recorded
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "hủy"}

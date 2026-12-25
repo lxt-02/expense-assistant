@@ -57,7 +57,7 @@ class MessageProcessingTests {
 
     @BeforeEach
     void setUp() {
-        jdbcClient.sql("TRUNCATE inbound_events, outbound_messages, ledger_entries").update();
+        jdbcClient.sql("TRUNCATE inbound_events, outbound_messages, ledger_entries, pending_questions").update();
         zaloUserId = linkedZaloUser();
     }
 
@@ -71,7 +71,8 @@ class MessageProcessingTests {
         assertThat(replies()).containsExactly("""
                 Đã ghi 2 khoản:
                 1. Ăn trưa 45.000 đ (Ăn uống, 24/12)
-                2. Đổ xăng 70.000 đ (Đi lại, 24/12)""");
+                2. Đổ xăng 70.000 đ (Đi lại, 24/12)
+                Nhắn “hủy” nếu sai.""");
 
         assertThat(messageWorker.sendNext()).isTrue();
         assertThat(messageWorker.sendNext()).isFalse();
@@ -86,7 +87,7 @@ class MessageProcessingTests {
 
         assertThat(stored).containsOnlyOnce(true);
         assertThat(entries()).hasSize(1);
-        assertThat(replies()).containsExactly("Đã ghi: Ăn trưa 45.000 đ (Ăn uống, 24/12)");
+        assertThat(replies()).containsExactly("Đã ghi: Ăn trưa 45.000 đ (Ăn uống, 24/12). Nhắn “hủy” nếu sai.");
     }
 
     @Test
@@ -109,7 +110,7 @@ class MessageProcessingTests {
         assertThat(entries()).isEmpty();
         assertThat(replies()).hasSize(3);
         assertThat(replies().get(0)).startsWith("Cà phê là 45.000 đ phải không?");
-        assertThat(replies().get(1)).contains("Mua xe là 10.000.000 đ");
+        assertThat(replies().get(1)).contains("Mua xe 10.000.000 đ");
         assertThat(replies().get(2)).startsWith("Mình chưa hiểu");
     }
 
