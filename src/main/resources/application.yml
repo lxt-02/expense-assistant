@@ -14,3 +14,10 @@ spring:
     hibernate:
       # Flyway owns the schema, Hibernate only checks that entities match it
       ddl-auto: validate
+  jackson:
+    deserialization:
+      # An amount such as 45000.9 is rejected instead of being cut to 45000
+      accept-float-as-int: false
+  mvc:
+    problemdetails:
+      enabled: true
