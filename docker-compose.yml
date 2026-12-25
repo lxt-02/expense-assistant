@@ -1,0 +1,17 @@
+name: expense-assistant
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: expense-db
+    environment:
+      POSTGRES_DB: expense
+      POSTGRES_USER: expense
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-expense}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:
