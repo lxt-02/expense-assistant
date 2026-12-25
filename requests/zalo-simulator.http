@@ -1,0 +1,23 @@
+### Send a message as the sample user (click the green arrow in IntelliJ)
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "ăn trưa 45k, đổ xăng 70k"}
+
+### Read the latest messages and replies
+GET http://localhost:8080/dev/zalo/messages?zaloUserId=dev-zalo
+
+### Send the same message id twice: only the first one is recorded
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "cà phê 30k", "messageId": "duplicate-test"}
+
+### An unlinked sender only gets instructions
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "stranger", "text": "ăn trưa 45k"}
+
+### The ledger
+GET http://localhost:8080/api/entries
