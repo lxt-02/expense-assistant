@@ -1,0 +1,4 @@
+app:
+  workers:
+    # Tests run the workers themselves, so every step is predictable
+    enabled: false

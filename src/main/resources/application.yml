@@ -21,3 +21,12 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        # One thread reads messages, one sends replies
+        size: 2
+
+app:
+  workers:
+    enabled: true
