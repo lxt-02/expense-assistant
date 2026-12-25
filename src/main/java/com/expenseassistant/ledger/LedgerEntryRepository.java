@@ -1,5 +1,6 @@
 package com.expenseassistant.ledger;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,6 +14,11 @@ public interface LedgerEntryRepository
 
     @EntityGraph(attributePaths = "category")
     Optional<LedgerEntry> findByIdAndUserId(Long id, Long userId);
+
+    Optional<LedgerEntry> findFirstByUserIdAndEventIdIsNotNullOrderByEventIdDesc(Long userId);
+
+    @EntityGraph(attributePaths = "category")
+    List<LedgerEntry> findByUserIdAndEventIdOrderByLineNo(Long userId, Long eventId);
 
     @Override
     @EntityGraph(attributePaths = "category")

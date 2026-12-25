@@ -58,6 +58,10 @@ public class LedgerEntry {
     @Column(updatable = false)
     private Integer lineNo;
 
+    /** The user edited this entry on the web, so the bot leaves it alone. */
+    @Column(nullable = false)
+    private boolean changedOnWeb;
+
     @Version
     private long version;
 
@@ -81,7 +85,16 @@ public class LedgerEntry {
         return entry;
     }
 
-    void change(Category category, long amount, String description, LocalDate entryDate) {
+    void changeOnWeb(Category category, long amount, String description, LocalDate entryDate) {
+        change(category, amount, description, entryDate);
+        this.changedOnWeb = true;
+    }
+
+    void changeAmount(long amount) {
+        this.amount = amount;
+    }
+
+    private void change(Category category, long amount, String description, LocalDate entryDate) {
         this.category = category;
         this.type = category.getType();
         this.amount = amount;
@@ -119,6 +132,18 @@ public class LedgerEntry {
 
     public LocalDate getEntryDate() {
         return entryDate;
+    }
+
+    public Long getEventId() {
+        return eventId;
+    }
+
+    public Integer getLineNo() {
+        return lineNo;
+    }
+
+    public boolean isChangedOnWeb() {
+        return changedOnWeb;
     }
 
     public EntryStatus getStatus() {

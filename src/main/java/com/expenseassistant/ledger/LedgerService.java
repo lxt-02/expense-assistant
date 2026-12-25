@@ -58,7 +58,7 @@ public class LedgerService {
             checkDate(request.date());
         }
         Category category = findCategory(userId, request.categoryId());
-        entry.change(category, request.amount(), request.description().strip(), request.date());
+        entry.changeOnWeb(category, request.amount(), request.description().strip(), request.date());
         // Flush now so the response carries the new version
         return entryRepository.saveAndFlush(entry);
     }
