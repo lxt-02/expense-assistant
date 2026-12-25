@@ -50,6 +50,14 @@ public class LedgerEntry {
     @Column(nullable = false, length = 10)
     private EntryStatus status = EntryStatus.ACTIVE;
 
+    /** The Zalo message that created this entry; null for entries created on the web. */
+    @Column(updatable = false)
+    private Long eventId;
+
+    /** Position of the entry in that message, starting at 1. */
+    @Column(updatable = false)
+    private Integer lineNo;
+
     @Version
     private long version;
 
@@ -63,6 +71,14 @@ public class LedgerEntry {
     public LedgerEntry(Category category, long amount, String description, LocalDate entryDate) {
         this.userId = category.getUserId();
         change(category, amount, description, entryDate);
+    }
+
+    public static LedgerEntry fromMessage(
+            long eventId, int lineNo, Category category, long amount, String description, LocalDate entryDate) {
+        LedgerEntry entry = new LedgerEntry(category, amount, description, entryDate);
+        entry.eventId = eventId;
+        entry.lineNo = lineNo;
+        return entry;
     }
 
     void change(Category category, long amount, String description, LocalDate entryDate) {
