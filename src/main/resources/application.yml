@@ -1,6 +1,10 @@
 spring:
   application:
     name: expense-assistant
+  profiles:
+    # Until login exists only the "dev" profile provides a current user,
+    # so the application refuses to start under any other profile
+    default: dev
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/expense}
     username: ${DB_USERNAME:expense}
