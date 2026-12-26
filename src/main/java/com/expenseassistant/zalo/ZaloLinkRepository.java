@@ -7,5 +7,7 @@ public interface ZaloLinkRepository extends JpaRepository<ZaloLink, Long> {
 
     Optional<ZaloLink> findByZaloUserId(String zaloUserId);
 
+    Optional<ZaloLink> findByUserId(Long userId);
+
     boolean existsByUserId(Long userId);
 }
