@@ -8,7 +8,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -47,6 +50,20 @@ public class Category {
         this.type = type;
         this.keywords = List.copyOf(keywords);
         this.fallback = fallback;
+    }
+
+    void rename(String name) {
+        this.name = name;
+    }
+
+    void addKeywords(Collection<String> added) {
+        Set<String> all = new LinkedHashSet<>(keywords);
+        all.addAll(added);
+        this.keywords = List.copyOf(all);
+    }
+
+    void removeKeyword(String keyword) {
+        this.keywords = keywords.stream().filter(existing -> !existing.equals(keyword)).toList();
     }
 
     public Long getId() {

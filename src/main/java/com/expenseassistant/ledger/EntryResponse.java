@@ -12,7 +12,13 @@ public record EntryResponse(
         Long categoryId,
         String categoryName,
         EntryStatus status,
+        Source source,
         long version) {
+
+    public enum Source {
+        WEB,
+        ZALO
+    }
 
     static EntryResponse from(LedgerEntry entry) {
         return new EntryResponse(
@@ -24,6 +30,7 @@ public record EntryResponse(
                 entry.getCategory().getId(),
                 entry.getCategory().getName(),
                 entry.getStatus(),
+                entry.getEventId() == null ? Source.WEB : Source.ZALO,
                 entry.getVersion());
     }
 }

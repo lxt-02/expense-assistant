@@ -37,8 +37,13 @@ public class MessageLedger {
 
     public void changeAmount(LedgerEntry entry, long amount) {
         if (!LedgerRules.isAmountAllowed(amount)) {
-            throw new InvalidEntryException("Amount is not allowed");
+            throw new IllegalArgumentException("Amount is not allowed");
         }
         entry.changeAmount(amount);
+    }
+
+    /** Writes the changes so far, so that sums include them. */
+    public void flush() {
+        entryRepository.flush();
     }
 }
