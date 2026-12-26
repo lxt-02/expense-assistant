@@ -47,7 +47,7 @@ public class MessageParser {
     /** Ranges, multiplications, divisions and slang amounts: 40-50k, 45k x 2, 100k/2, 2 củ. */
     private static final VietnamesePattern CALCULATION = VietnamesePattern.of(
             "\\d\\s*(?:[-–~x*×]|đến|tới)\\s*\\x00|\\x00\\s*[x*×]\\s*\\d|/\\s*\\d|\\d\\s*/"
-                    + "|\\d\\s*(?:củ|xị|lít)\\s*(?:\\x00|$)");
+                    + "|\\d\\s*(?:củ|xị|lít|chai)(?!\\p{L})\\s*(?:\\x00|\\d|$)");
 
     private static final VietnamesePattern LEADING_FILLER =
             VietnamesePattern.of("^(?:[^\\p{L}\\p{N}]+|(?:và|rồi|hết|là)(?!\\p{L}))+");

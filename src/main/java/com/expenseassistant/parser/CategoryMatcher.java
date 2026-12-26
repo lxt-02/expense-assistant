@@ -48,7 +48,7 @@ final class CategoryMatcher {
                 .orElseThrow(() -> new IllegalStateException("User has no fallback expense category"));
     }
 
-    private static int lastWordIndex(String text, String word) {
+    static int lastWordIndex(String text, String word) {
         if (word.isEmpty()) {
             return -1;
         }
