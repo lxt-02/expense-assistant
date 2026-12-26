@@ -1,5 +1,7 @@
 name: expense-assistant
 
+# "docker compose up --build" starts everything with the Zalo simulator.
+# "docker compose up db" starts only the database, for running the application in an IDE.
 services:
   db:
     image: postgres:17-alpine
@@ -9,9 +11,43 @@ services:
       POSTGRES_USER: expense
       POSTGRES_PASSWORD: ${DB_PASSWORD:-expense}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expense -d expense"]
+      interval: 2s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Inside the container; from outside only this computer can connect (see ports)
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://db:5432/expense
+      DB_USERNAME: expense
+      DB_PASSWORD: ${DB_PASSWORD:-expense}
+      WEB_URL: ${WEB_URL:-http://localhost:5173}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      # Passed on only if set; without a mail server, emails appear under /dev/mails
+      SPRING_MAIL_HOST:
+      SPRING_MAIL_PORT:
+      SPRING_MAIL_USERNAME:
+      SPRING_MAIL_PASSWORD:
+      MAIL_FROM: ${MAIL_FROM:-no-reply@localhost}
+      ZALO_MODE: ${ZALO_MODE:-simulator}
+      ZALO_BOT_TOKEN: ${ZALO_BOT_TOKEN:-}
+      ZALO_WEBHOOK_SECRET: ${ZALO_WEBHOOK_SECRET:-}
+      ZALO_WEBHOOK_URL: ${ZALO_WEBHOOK_URL:-}
+      ZALO_BOT_NAME: ${ZALO_BOT_NAME:-Bot Chi Tieu}
+      ZALO_BOT_URL: ${ZALO_BOT_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8080:8080"
 
 volumes:
   db-data:

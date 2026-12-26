@@ -19,9 +19,6 @@ Content-Type: application/json
 
 {"zaloUserId": "stranger", "text": "ăn trưa 45k"}
 
-### The ledger
-GET http://localhost:8080/api/entries
-
 ### The bot asks back: send this, then one of the answers below within ten minutes
 POST http://localhost:8080/dev/zalo/messages
 Content-Type: application/json
@@ -45,3 +42,15 @@ POST http://localhost:8080/dev/zalo/messages
 Content-Type: application/json
 
 {"zaloUserId": "dev-zalo", "text": "hủy"}
+
+### Ask about the ledger
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "dev-zalo", "text": "tháng này tiêu bao nhiêu?"}
+
+### Link another Zalo account: get a code on the web page first
+POST http://localhost:8080/dev/zalo/messages
+Content-Type: application/json
+
+{"zaloUserId": "my-zalo", "text": "ABC234"}
