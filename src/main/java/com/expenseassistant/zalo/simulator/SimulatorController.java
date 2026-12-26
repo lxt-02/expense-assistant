@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Plays the part of Zalo on a developer computer (NFR-11). Exists only in the dev profile. */
 @RestController
 @Profile("dev")
+@ConditionalOnProperty(name = "app.zalo.mode", havingValue = "simulator")
 @RequestMapping("/dev/zalo/messages")
 public class SimulatorController {
 

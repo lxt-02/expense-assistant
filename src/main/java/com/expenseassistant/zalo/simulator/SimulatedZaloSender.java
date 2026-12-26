@@ -1,12 +1,12 @@
 package com.expenseassistant.zalo.simulator;
 
 import com.expenseassistant.zalo.ZaloSender;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /** Accepts every message without sending it. Read the replies through {@link SimulatorController}. */
 @Component
-@Profile("dev")
+@ConditionalOnProperty(name = "app.zalo.mode", havingValue = "simulator")
 public class SimulatedZaloSender implements ZaloSender {
 
     @Override
