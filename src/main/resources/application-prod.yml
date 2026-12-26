@@ -1,0 +1,10 @@
+# Runs behind a reverse proxy that provides HTTPS (NFR-07)
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+app:
+  zalo:
+    mode: ${ZALO_MODE:webhook}

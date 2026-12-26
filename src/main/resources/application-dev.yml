@@ -1,3 +1,3 @@
-# There is no login yet, so only this computer may call the API
+# Only this computer may call the API of a developer
 server:
   address: 127.0.0.1

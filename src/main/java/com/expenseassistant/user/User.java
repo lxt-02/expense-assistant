@@ -37,6 +37,9 @@ public class User {
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    /** Null until the user opened the link in the registration email. */
+    private Instant emailVerifiedAt;
+
     protected User() {
         // Required by JPA
     }
@@ -44,6 +47,33 @@ public class User {
     public User(String email, String passwordHash) {
         this.email = email;
         this.passwordHash = passwordHash;
+    }
+
+    /** The email belongs to whoever opened the link, so the password of that registration counts. */
+    public void verifyEmail(String passwordHash, Instant verifiedAt) {
+        this.passwordHash = passwordHash;
+        this.emailVerifiedAt = verifiedAt;
+    }
+
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public void changeSettings(boolean aiConsent, boolean weeklyReport) {
+        this.aiConsent = aiConsent;
+        this.weeklyReport = weeklyReport;
+    }
+
+    public void changeAiConsent(boolean aiConsent) {
+        this.aiConsent = aiConsent;
+    }
+
+    public void makeAdmin() {
+        this.role = Role.ADMIN;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 
     public Long getId() {

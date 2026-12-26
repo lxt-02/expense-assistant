@@ -2,8 +2,7 @@ spring:
   application:
     name: expense-assistant
   profiles:
-    # Until login exists only the "dev" profile provides a current user,
-    # so the application refuses to start under any other profile
+    # On a developer computer. A server sets SPRING_PROFILES_ACTIVE=prod
     default: dev
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/expense}
@@ -21,12 +20,53 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  session:
+    timeout: 7d
+    jdbc:
+      # The tables are created by Flyway
+      initialize-schema: never
   task:
     scheduling:
       pool:
-        # One thread reads messages, one sends replies
-        size: 2
+        # Four threads read messages, two send replies, one asks Zalo, the others clean up
+        size: 9
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  health:
+    # Without a mail server the application still works
+    mail:
+      enabled: false
 
 app:
+  # Address of the web pages, used in the links of emails
+  web-url: ${WEB_URL:http://localhost:5173}
+  mail-from: ${MAIL_FROM:no-reply@localhost}
+  # The account with this email becomes administrator when it verifies the email
+  admin-email: ${ADMIN_EMAIL:}
+  zalo:
+    # simulator: nothing leaves this computer (dev profile only)
+    # polling: a real bot on a computer without a public address
+    # webhook: a real bot on a server with HTTPS
+    mode: ${ZALO_MODE:simulator}
+    api-url: https://bot-api.zaloplatforms.com
+    # Secrets only come from the environment or from the ignored file config/application.yml
+    bot-token: ${ZALO_BOT_TOKEN:}
+    webhook-secret: ${ZALO_WEBHOOK_SECRET:}
+    # For example https://example.com/webhooks/zalo
+    webhook-url: ${ZALO_WEBHOOK_URL:}
+    # Shown on the page that links a Zalo account
+    bot-name: ${ZALO_BOT_NAME:Bot Chi Tieu}
+    bot-url: ${ZALO_BOT_URL:}
+  ai:
+    # From https://aistudio.google.com. Without a key the bot only uses its rules
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    base-url:
+    # Keeps an evaluation below the calls per minute of the free plan
+    evaluation-pause: 5s
   workers:
     enabled: true
