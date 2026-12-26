@@ -4,11 +4,13 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /** At most one open question per user, valid for ten minutes (BR-05). */
 @Repository
@@ -17,9 +19,11 @@ class PendingQuestionStore {
     private static final Duration VALID_FOR = Duration.ofMinutes(10);
 
     private final JdbcClient jdbcClient;
+    private final JsonMapper jsonMapper;
 
-    PendingQuestionStore(JdbcClient jdbcClient) {
+    PendingQuestionStore(JdbcClient jdbcClient, JsonMapper jsonMapper) {
         this.jdbcClient = jdbcClient;
+        this.jsonMapper = jsonMapper;
     }
 
     /** Replaces an earlier question of the same user. */
@@ -28,9 +32,9 @@ class PendingQuestionStore {
         jdbcClient.sql("DELETE FROM pending_questions WHERE user_id = :userId").param("userId", userId).update();
         jdbcClient.sql("""
                         INSERT INTO pending_questions (user_id, kind, message_date, text_before, text_after,
-                                                       amount, event_id, line_no, expires_at)
+                                                       amount, event_id, line_no, entries, expires_at)
                         VALUES (:userId, :kind, :messageDate, :textBefore, :textAfter,
-                                :amount, :eventId, :lineNo, :expiresAt)
+                                :amount, :eventId, :lineNo, CAST(:entries AS JSONB), :expiresAt)
                         """)
                 .param("userId", userId)
                 .param("kind", question.kind().name())
@@ -40,6 +44,8 @@ class PendingQuestionStore {
                 .param("amount", question.amount())
                 .param("eventId", question.eventId())
                 .param("lineNo", question.lineNo())
+                .param("entries", question.entries() == null
+                        ? null : jsonMapper.writeValueAsString(question.entries()))
                 .param("expiresAt", Timestamp.from(askedAt.plus(VALID_FOR)))
                 .update();
     }
@@ -59,11 +65,16 @@ class PendingQuestionStore {
                                 row.getString("text_after"),
                                 row.getObject("amount", Long.class),
                                 row.getObject("event_id", Long.class),
-                                row.getObject("line_no", Integer.class)),
+                                row.getObject("line_no", Integer.class),
+                                entries(row.getString("entries"))),
                         row.getTimestamp("expires_at").toInstant()))
                 .optional()
                 .filter(row -> answeredAt.isBefore(row.expiresAt()))
                 .map(Row::question);
+    }
+
+    private List<PendingQuestion.Entry> entries(String json) {
+        return json == null ? null : List.of(jsonMapper.readValue(json, PendingQuestion.Entry[].class));
     }
 
     /**

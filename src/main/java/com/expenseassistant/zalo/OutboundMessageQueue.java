@@ -1,6 +1,7 @@
 package com.expenseassistant.zalo;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -20,11 +21,26 @@ public class OutboundMessageQueue {
 
     public void addReply(InboundEvent event, String text) {
         jdbcClient.sql("""
-                        INSERT INTO outbound_messages (event_id, chat_id, text)
-                        VALUES (:eventId, :chatId, :text)
+                        INSERT INTO outbound_messages (event_id, trace_id, chat_id, text)
+                        VALUES (:eventId, :traceId, :chatId, :text)
                         """)
                 .param("eventId", event.id())
+                .param("traceId", event.traceId())
                 .param("chatId", event.chatId())
+                .param("text", text)
+                .update();
+    }
+
+    /** Does nothing if the user already has a report for this week. */
+    public void addWeeklyReport(Long userId, LocalDate week, String chatId, String text) {
+        jdbcClient.sql("""
+                        INSERT INTO outbound_messages (report_user_id, report_week, chat_id, text)
+                        VALUES (:userId, :week, :chatId, :text)
+                        ON CONFLICT (report_user_id, report_week) DO NOTHING
+                        """)
+                .param("userId", userId)
+                .param("week", week)
+                .param("chatId", chatId)
                 .param("text", text)
                 .update();
     }
@@ -35,7 +51,8 @@ public class OutboundMessageQueue {
      */
     public Optional<OutboundMessage> lockNext() {
         return jdbcClient.sql("""
-                        SELECT message.id, message.chat_id, message.text, message.attempts + 1 AS attempt
+                        SELECT message.id, message.trace_id, message.chat_id, message.text,
+                               message.report_user_id IS NOT NULL AS report, message.attempts + 1 AS attempt
                         FROM outbound_messages message
                         WHERE message.status = 'PENDING'
                           AND message.next_attempt_at <= now()
@@ -66,6 +83,13 @@ public class OutboundMessageQueue {
     public void markFailed(OutboundMessage message) {
         jdbcClient.sql("UPDATE outbound_messages SET status = 'FAILED', attempts = :attempt WHERE id = :id")
                 .param("attempt", message.attempt())
+                .param("id", message.id())
+                .update();
+    }
+
+    /** The user can see the result on the web instead. */
+    public void markSkipped(OutboundMessage message) {
+        jdbcClient.sql("UPDATE outbound_messages SET status = 'SKIPPED' WHERE id = :id")
                 .param("id", message.id())
                 .update();
     }

@@ -15,10 +15,12 @@ public class OutboundMessageWorker {
 
     private final OutboundMessageQueue messageQueue;
     private final ZaloSender zaloSender;
+    private final MessageQuota quota;
 
-    public OutboundMessageWorker(OutboundMessageQueue messageQueue, ZaloSender zaloSender) {
+    public OutboundMessageWorker(OutboundMessageQueue messageQueue, ZaloSender zaloSender, MessageQuota quota) {
         this.messageQueue = messageQueue;
         this.zaloSender = zaloSender;
+        this.quota = quota;
     }
 
     /** Returns false when no message is ready. */
@@ -30,8 +32,17 @@ public class OutboundMessageWorker {
     }
 
     private void send(OutboundMessage message) {
+        if (!(message.report() ? quota.allowsReports() : quota.allowsReplies())) {
+            messageQueue.markSkipped(message);
+            log.warn("Message {} skipped, because the limit of this month is reached", message.traceId());
+            return;
+        }
         try {
             zaloSender.send(message.chatId(), message.text());
+        } catch (MessageRefusedException exception) {
+            messageQueue.markFailed(message);
+            log.warn("Message {} refused by Zalo", message.traceId());
+            return;
         } catch (RuntimeException exception) {
             Optional<Duration> delay = RetryPolicy.delayAfter(message.attempt());
             if (delay.isPresent()) {
@@ -40,9 +51,11 @@ public class OutboundMessageWorker {
                 messageQueue.markFailed(message);
             }
             log.warn("Message {} not sent on attempt {}: {}",
-                    message.id(), message.attempt(), exception.getClass().getSimpleName());
+                    message.traceId(), message.attempt(), exception.getClass().getSimpleName());
             return;
         }
         messageQueue.markSent(message);
+        quota.countSent();
+        log.info("Message {} sent", message.traceId());
     }
 }

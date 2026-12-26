@@ -1,12 +1,11 @@
 package com.expenseassistant.zalo;
 
-import com.expenseassistant.conversation.MessageHandler;
+import com.expenseassistant.conversation.ReplyWriter;
 import java.time.Duration;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Processes stored messages (SYS-01). Logs never contain the text or amounts of a message. */
 @Component
@@ -16,15 +15,13 @@ public class InboundEventWorker {
 
     private final InboundEventQueue eventQueue;
     private final OutboundMessageQueue messageQueue;
-    private final MessageHandler messageHandler;
-    private final TransactionTemplate transaction;
+    private final ReplyWriter replyWriter;
 
     public InboundEventWorker(InboundEventQueue eventQueue, OutboundMessageQueue messageQueue,
-            MessageHandler messageHandler, TransactionTemplate transaction) {
+            ReplyWriter replyWriter) {
         this.eventQueue = eventQueue;
         this.messageQueue = messageQueue;
-        this.messageHandler = messageHandler;
-        this.transaction = transaction;
+        this.replyWriter = replyWriter;
     }
 
     /** Returns false when no event is ready. */
@@ -37,13 +34,9 @@ public class InboundEventWorker {
     void process(InboundEvent event) {
         try {
             // The entries, the reply and the event status are saved together or not at all
-            transaction.executeWithoutResult(status -> {
-                if (!eventQueue.markDone(event)) {
-                    log.info("Event {} was taken over by another worker", event.id());
-                    return;
-                }
-                messageQueue.addReply(event, messageHandler.handle(event));
-            });
+            boolean done = replyWriter.handle(event,
+                    () -> eventQueue.markDone(event), reply -> messageQueue.addReply(event, reply));
+            log.info("Event {} {}", event.traceId(), done ? "done" : "was taken over by another worker");
         } catch (RuntimeException exception) {
             // Only the type: the message of a database error can contain user data
             String errorType = exception.getClass().getSimpleName();
@@ -53,7 +46,7 @@ public class InboundEventWorker {
             } else {
                 eventQueue.markFailed(event, errorType);
             }
-            log.warn("Event {} failed on attempt {}: {}", event.id(), event.attempt(), errorType);
+            log.warn("Event {} failed on attempt {}: {}", event.traceId(), event.attempt(), errorType);
         }
     }
 }

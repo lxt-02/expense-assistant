@@ -3,7 +3,9 @@ package com.expenseassistant.zalo;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,16 +67,25 @@ public class InboundEventQueue {
                             ORDER BY event.id
                             LIMIT 1
                             FOR UPDATE SKIP LOCKED)
-                        RETURNING id, zalo_user_id, chat_id, content, sent_at, attempts
+                        RETURNING id, trace_id, zalo_user_id, chat_id, content, sent_at, attempts
                         """)
                 .query((row, number) -> new InboundEvent(
                         row.getLong("id"),
+                        row.getObject("trace_id", UUID.class),
                         row.getString("zalo_user_id"),
                         row.getString("chat_id"),
                         row.getString("content"),
                         row.getTimestamp("sent_at").toInstant(),
                         row.getInt("attempts")))
                 .optional();
+    }
+
+    @Transactional
+    public void assignUser(InboundEvent event, Long userId) {
+        jdbcClient.sql("UPDATE inbound_events SET user_id = :userId WHERE id = :id")
+                .param("userId", userId)
+                .param("id", event.id())
+                .update();
     }
 
     /** Returns false if another worker has taken the event over; then nothing may be saved. */
@@ -101,6 +112,43 @@ public class InboundEventQueue {
                 .param("id", event.id())
                 .param("attempt", event.attempt())
                 .update() == 1;
+    }
+
+    public enum RetryResult {
+        STARTED,
+        NOT_FAILED,
+        NOT_FOUND
+    }
+
+    /** Gives a failed event all its attempts again. An erased message cannot be processed any more. */
+    @Transactional
+    public RetryResult retryFailed(long eventId) {
+        int started = jdbcClient.sql("""
+                        UPDATE inbound_events
+                        SET status = 'RETRY', attempts = 0, next_attempt_at = now(), finished_at = NULL
+                        WHERE id = :id AND status = 'FAILED' AND content IS NOT NULL
+                        """)
+                .param("id", eventId)
+                .update();
+        if (started == 1) {
+            return RetryResult.STARTED;
+        }
+        boolean exists = jdbcClient.sql("SELECT EXISTS (SELECT 1 FROM inbound_events WHERE id = :id)")
+                .param("id", eventId)
+                .query(Boolean.class)
+                .single();
+        return exists ? RetryResult.NOT_FAILED : RetryResult.NOT_FOUND;
+    }
+
+    /** The text of a message is only kept for 30 days (BR-15, SYS-05). */
+    @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Transactional
+    public void eraseOldContent() {
+        jdbcClient.sql("""
+                        UPDATE inbound_events SET content = NULL
+                        WHERE content IS NOT NULL AND received_at < now() - INTERVAL '30 days'
+                          AND status IN ('DONE', 'FAILED')
+                        """).update();
     }
 
     private boolean finish(InboundEvent event, String status, String errorType) {
